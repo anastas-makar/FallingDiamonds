@@ -75,7 +75,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 
-    implementation("pro.progr:diamond-api:1.0.1-alpha")
+    implementation("pro.progr:diamond-api:4.0.0-alpha")
 
 }
 
