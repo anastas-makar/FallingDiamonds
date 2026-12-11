@@ -2,7 +2,7 @@
 
 Android library for the chest screen in SaveAnOwl.
 
-Diamonds can be dragged into the chest or tapped. Ambient stars and bubbles rise from the chest behind the diamonds, while colorful firework bursts remain visible in front of that background.
+Diamonds can be dragged into the chest or tapped. Clearly visible ambient stars and bubbles rise from the chest behind the diamonds, while colorful firework bursts remain visible in front of that background.
 When the five-slot row fills and another diamond enters, the settled diamonds fall away and their composables are removed from memory.
 
 ## Publishing

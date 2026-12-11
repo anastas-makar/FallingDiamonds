@@ -80,8 +80,8 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                 // behind the diamonds and their existing fireworks.
                 if (Random.nextFloat() < 0.42f && particles.size < 48) {
                     val colors = listOf(
-                        Color(0xFFFFD76A), Color(0xFFFFF1B8),
-                        Color(0xFF9DE8E1), Color(0xFFD8B7FF), Color.White
+                        Color(0xFFFFB52E), Color(0xFFFFD34F),
+                        Color(0xFF34C6BE), Color(0xFFAC78F2), Color(0xFFFF7391)
                     )
                     val count = if (Random.nextFloat() < 0.18f) 2 else 1
                     repeat(count) {
@@ -91,8 +91,9 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                                 x = width * Random.nextFloat().coerceIn(0.12f, 0.88f),
                                 birthTime = now,
                                 lifetime = Random.nextLong(1700L, 2800L),
-                                size = Random.nextFloat() * 5f + 4f,
-                                drift = Random.nextFloat() * 34f - 17f,
+                                // Store visual dimensions in dp; Canvas converts them to pixels.
+                                size = Random.nextFloat() * 6f + 7f,
+                                drift = Random.nextFloat() * 42f - 21f,
                                 color = colors.random(),
                                 isBubble = Random.nextFloat() < 0.32f
                             )
@@ -162,27 +163,41 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                 val progress = ((now - particle.birthTime).toFloat() / particle.lifetime).coerceIn(0f, 1f)
                 val fadeIn = (progress / 0.12f).coerceIn(0f, 1f)
                 val fadeOut = ((1f - progress) / 0.30f).coerceIn(0f, 1f)
-                val alpha = minOf(fadeIn, fadeOut) * 0.8f
+                val alpha = minOf(fadeIn, fadeOut) * 0.95f
                 val center = Offset(
-                    x = particle.x + particle.drift * progress,
+                    x = particle.x + particle.drift.dp.toPx() * progress,
                     y = chestTop - progress * travel
                 )
-                val radius = particle.size * (0.75f + progress * 0.35f)
+                val radius = particle.size.dp.toPx() * (0.75f + progress * 0.35f)
 
                 if (particle.isBubble) {
                     drawCircle(
-                        color = particle.color.copy(alpha = alpha * 0.68f),
+                        color = particle.color.copy(alpha = alpha * 0.12f),
                         radius = radius,
-                        center = center,
-                        style = Stroke(width = (radius * 0.22f).coerceAtLeast(1f))
+                        center = center
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = alpha * 0.7f),
-                        radius = radius * 0.16f,
+                        color = particle.color.copy(alpha = alpha * 0.92f),
+                        radius = radius,
+                        center = center,
+                        style = Stroke(width = (radius * 0.16f).coerceAtLeast(1.5.dp.toPx()))
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha * 0.95f),
+                        radius = radius * 0.2f,
                         center = Offset(center.x - radius * 0.32f, center.y - radius * 0.34f)
                     )
                 } else {
                     val pulse = 0.85f + 0.15f * sin(progress * PI * 8).toFloat()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(particle.color.copy(alpha = alpha * 0.4f), Color.Transparent),
+                            center = center,
+                            radius = radius * 2.7f
+                        ),
+                        radius = radius * 2.7f,
+                        center = center
+                    )
                     drawPath(
                         path = starPath(center, radius * pulse),
                         color = particle.color.copy(alpha = alpha)
