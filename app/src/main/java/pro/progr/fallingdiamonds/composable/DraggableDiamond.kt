@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import pro.progr.diamondapi.AddDiamondsInterface
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -39,7 +41,7 @@ fun DraggableDiamond(
     grid: Grid,
     slotNum: Int,
     onDragStarted: () -> Unit,
-    onAnimationFinished: () -> Unit,
+    onOverflowFallFinished: () -> Unit,
     viewModel: AddDiamondsInterface
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -87,6 +89,18 @@ fun DraggableDiamond(
         }
     }
 
+    LaunchedEffect(diamondPath.value) {
+        val path = diamondPath.value ?: return@LaunchedEffect
+        snapshotFlow { path.dropDown.value }.first { it }
+        shouldFindSlot = false
+        wiggle.snapTo(0f)
+        offsetY.animateTo(
+            targetValue = path.fallDownYOffset,
+            animationSpec = tween(durationMillis = 260)
+        )
+        onOverflowFallFinished()
+    }
+
     suspend fun collectIntoChest(path: DiamondPath) {
         if (isCollecting || !shouldFindSlot) return
         isCollecting = true
@@ -125,7 +139,6 @@ fun DraggableDiamond(
         }
         shouldFindSlot = false
         isCollecting = false
-        onAnimationFinished()
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {

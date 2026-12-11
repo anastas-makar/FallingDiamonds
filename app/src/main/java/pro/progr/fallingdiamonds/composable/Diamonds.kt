@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -33,6 +34,16 @@ private data class ChestParticle(
     val isBubble: Boolean
 )
 
+private data class FireworkSpark(
+    val id: Long,
+    val origin: Offset,
+    val velocity: Offset,
+    val birthTime: Long,
+    val lifetime: Long,
+    val color: Color,
+    val radius: Float
+)
+
 @Composable
 fun Diamonds(viewModel: AddDiamondsInterface) {
     val rowWidth = remember { mutableStateOf(0) }
@@ -41,6 +52,7 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
     val sundukHeight = remember { mutableStateOf(0) }
     val diamondCapHeight = remember { mutableStateOf(0) }
     val diamondHeight = remember { mutableStateOf(0) }
+    val density = LocalDensity.current
     val finalOffset = boxHeight.value - sundukHeight.value - diamondCapHeight.value
 
     val diamonds = listOf(
@@ -51,13 +63,16 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
         R.drawable.diamond_violet
     )
     val particles = remember { mutableStateListOf<ChestParticle>() }
+    val fireworkSparks = remember { mutableStateListOf<FireworkSpark>() }
     var frameTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
+    var nextFireworkId by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
         while (true) {
             val now = System.currentTimeMillis()
             particles.removeAll { now - it.birthTime >= it.lifetime }
+            fireworkSparks.removeAll { now - it.birthTime >= it.lifetime }
 
             val width = screenWidth.value.toFloat()
             if (width > 0f && sundukHeight.value > 0) {
@@ -80,6 +95,39 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                                 drift = Random.nextFloat() * 34f - 17f,
                                 color = colors.random(),
                                 isBubble = Random.nextFloat() < 0.32f
+                            )
+                        )
+                    }
+                }
+
+                // Keep the colorful burst effect in its own foreground layer.
+                // Ambient stars stay behind the diamonds; these sparks render above them.
+                if (Random.nextFloat() < 0.035f && fireworkSparks.size < 36) {
+                    val chestTop = boxHeight.value - sundukHeight.value.toFloat()
+                    val burstOrigin = Offset(
+                        x = width * Random.nextFloat().coerceIn(0.24f, 0.76f),
+                        y = (chestTop - with(density) { 24.dp.toPx() } - Random.nextFloat() * (boxHeight.value * 0.42f))
+                            .coerceAtLeast(with(density) { 48.dp.toPx() })
+                    )
+                    val color = listOf(
+                        Color(0xFFFFD54F), Color(0xFFFF6B8A), Color(0xFF53D9D1),
+                        Color(0xFFB58AFF), Color(0xFFFF9F43)
+                    ).random()
+                    repeat(Random.nextInt(8, 13)) {
+                        val angle = Random.nextFloat() * (2f * Math.PI.toFloat())
+                        val speed = Random.nextFloat() * 95f + 45f
+                        fireworkSparks.add(
+                            FireworkSpark(
+                                id = nextFireworkId++,
+                                origin = burstOrigin,
+                                velocity = Offset(
+                                    x = kotlin.math.cos(angle) * speed,
+                                    y = kotlin.math.sin(angle) * speed
+                                ),
+                                birthTime = now,
+                                lifetime = Random.nextLong(650L, 1050L),
+                                color = color,
+                                radius = Random.nextFloat() * 2.5f + 2.5f
                             )
                         )
                     }
@@ -171,13 +219,42 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                                     onDragStarted = {
                                         draggableDiamonds.add((draggableDiamonds.lastOrNull() ?: 0L) + 1L)
                                     },
-                                    onAnimationFinished = {},
+                                    onOverflowFallFinished = {
+                                        draggableDiamonds.remove(diamondId)
+                                    },
                                     viewModel = viewModel
                                 )
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Bright, short-lived firework bursts sit above the ambient background and
+        // diamonds, but below the chest lid.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val now = frameTime
+            fireworkSparks.forEach { spark ->
+                val progress = ((now - spark.birthTime).toFloat() / spark.lifetime).coerceIn(0f, 1f)
+                val fadeIn = (progress / 0.08f).coerceIn(0f, 1f)
+                val alpha = fadeIn * (1f - progress) * 0.95f
+                val center = Offset(
+                    x = spark.origin.x + spark.velocity.x * progress * 0.75f,
+                    y = spark.origin.y + spark.velocity.y * progress * 0.75f
+                )
+                val radius = spark.radius * (1f - progress * 0.35f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(spark.color.copy(alpha = alpha), Color.Transparent),
+                        center = center,
+                        radius = radius * 4.5f
+                    ),
+                    radius = radius * 4.5f,
+                    center = center
+                )
+                drawCircle(color = spark.color.copy(alpha = alpha), radius = radius, center = center)
+                drawCircle(color = Color.White.copy(alpha = alpha * 0.9f), radius = radius * 0.35f, center = center)
             }
         }
 
