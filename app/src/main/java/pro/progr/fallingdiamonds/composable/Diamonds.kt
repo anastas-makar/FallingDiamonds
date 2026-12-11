@@ -8,6 +8,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -15,177 +17,172 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import pro.progr.diamondapi.AddDiamondsInterface
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
+
+private data class ChestParticle(
+    val id: Long,
+    val x: Float,
+    val birthTime: Long,
+    val lifetime: Long,
+    val size: Float,
+    val drift: Float,
+    val color: Color,
+    val isBubble: Boolean
+)
 
 @Composable
 fun Diamonds(viewModel: AddDiamondsInterface) {
     val rowWidth = remember { mutableStateOf(0) }
-
     val boxHeight = remember { mutableStateOf(0) }
     val screenWidth = remember { mutableStateOf(0) }
     val sundukHeight = remember { mutableStateOf(0) }
     val diamondCapHeight = remember { mutableStateOf(0) }
     val diamondHeight = remember { mutableStateOf(0) }
-
-    val finalOffset =  remember { mutableStateOf(0) }
-
-    finalOffset.value = boxHeight.value - sundukHeight.value - diamondCapHeight.value
+    val finalOffset = boxHeight.value - sundukHeight.value - diamondCapHeight.value
 
     val diamonds = listOf(
         R.drawable.diamond_green,
         R.drawable.diamond_navi,
         R.drawable.diamond_red,
         R.drawable.diamond_lilac,
-        R.drawable.diamond_violet)
-
-    // ---- 2. Модель искры ----
-    data class Sparkle(
-        val id: Int,
-        var offset: Offset,
-        var alpha: Float,
-        val velocity: Offset,
-        val birthTime: Long,
-        val lifetime: Long = 1000L,
-        val color: Color
+        R.drawable.diamond_violet
     )
+    val particles = remember { mutableStateListOf<ChestParticle>() }
+    var frameTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var nextParticleId by remember { mutableLongStateOf(0L) }
 
-    // ---- 1. Список искр над сундуком ----
-    val chestSparkles = remember { mutableStateListOf<Sparkle>() }
-
-    // ---- 3. Фоновая генерация искр ----
     LaunchedEffect(Unit) {
         while (true) {
             val now = System.currentTimeMillis()
-            chestSparkles.removeAll { now - it.birthTime > it.lifetime }
+            particles.removeAll { now - it.birthTime >= it.lifetime }
 
-            // Обновляем
-            chestSparkles.forEach {
-                it.offset += it.velocity
-                it.alpha *= 0.95f
-            }
-
-            // С шансом ~1 раз в 700 мс — спавним искру
-            if (Random.nextFloat() < 0.03f) {
-                val chestLeftOffset = (screenWidth.value - rowWidth.value) / 2f
-                val origin = Offset(
-                    Random.nextFloat() * rowWidth.value + chestLeftOffset,
-                    (boxHeight.value - sundukHeight.value - 20).toFloat() - Random.nextFloat() * finalOffset.value
-                )
-
-                val sparkCount = (8..12).random()
-
-                repeat(sparkCount) {
-                    val angle = Random.nextFloat() * 2 * Math.PI
-                    val speed = Random.nextFloat() * 2f + 1f
-                    val velocity = Offset(
-                        x = (speed * kotlin.math.cos(angle)).toFloat(),
-                        y = (speed * kotlin.math.sin(angle)).toFloat()
+            val width = screenWidth.value.toFloat()
+            if (width > 0f && sundukHeight.value > 0) {
+                // Small, staggered streams rise from the open chest and fill the space
+                // behind the diamonds and their existing fireworks.
+                if (Random.nextFloat() < 0.42f && particles.size < 48) {
+                    val colors = listOf(
+                        Color(0xFFFFD76A), Color(0xFFFFF1B8),
+                        Color(0xFF9DE8E1), Color(0xFFD8B7FF), Color.White
                     )
-
-                    val color = Color(listOf(
-                        0xFF006064,
-                        0xFF1A237E,
-                        0xFFB71C1C,
-                        0xFF880E4F,
-                        0xFF4A148C
-                    ).random())
-
-                    chestSparkles.add(
-                        Sparkle(
-                            id = chestSparkles.size,
-                            offset = origin,
-                            alpha = 0.5f,
-                            velocity = velocity,
-                            birthTime = now,
-                            color = color
+                    val count = if (Random.nextFloat() < 0.18f) 2 else 1
+                    repeat(count) {
+                        particles.add(
+                            ChestParticle(
+                                id = nextParticleId++,
+                                x = width * Random.nextFloat().coerceIn(0.12f, 0.88f),
+                                birthTime = now,
+                                lifetime = Random.nextLong(1700L, 2800L),
+                                size = Random.nextFloat() * 5f + 4f,
+                                drift = Random.nextFloat() * 34f - 17f,
+                                color = colors.random(),
+                                isBubble = Random.nextFloat() < 0.32f
+                            )
                         )
-                    )
+                    }
                 }
             }
-
-
-            delay(16)
+            frameTime = now
+            delay(32L)
         }
     }
 
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .onGloballyPositioned { coordinates ->
-            boxHeight.value = coordinates.size.height
-            screenWidth.value = coordinates.size.width
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                boxHeight.value = coordinates.size.height
+                screenWidth.value = coordinates.size.width
+            }
     ) {
-
         Image(
             painter = painterResource(id = R.drawable.sunduk),
             contentDescription = stringResource(R.string.falling_diamonds_chest),
             modifier = Modifier.align(Alignment.BottomCenter)
         )
 
-        Box(modifier = Modifier
-            .align(alignment = Alignment.TopCenter)
-            .width(with(LocalDensity.current) { rowWidth.value.toDp() })
-            .wrapContentHeight()
-            .onGloballyPositioned { coordinates ->
-                diamondCapHeight.value = coordinates.size.height / 4
-                diamondHeight.value = coordinates.size.height
-            }) {
+        // Ambient particles are intentionally behind the diamonds and the chest lid.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val now = frameTime
+            val chestTop = size.height - sundukHeight.value.toFloat()
+            val travel = (chestTop - 36.dp.toPx()).coerceAtLeast(size.height * 0.25f)
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                ) {
+            particles.forEach { particle ->
+                val progress = ((now - particle.birthTime).toFloat() / particle.lifetime).coerceIn(0f, 1f)
+                val fadeIn = (progress / 0.12f).coerceIn(0f, 1f)
+                val fadeOut = ((1f - progress) / 0.30f).coerceIn(0f, 1f)
+                val alpha = minOf(fadeIn, fadeOut) * 0.8f
+                val center = Offset(
+                    x = particle.x + particle.drift * progress,
+                    y = chestTop - progress * travel
+                )
+                val radius = particle.size * (0.75f + progress * 0.35f)
 
-                    diamonds.forEachIndexed { index, drawableId ->
-                        Box(modifier = Modifier.weight(0.1f)) {
-                            val draggableDiamonds = remember { mutableStateListOf(0L) }
+                if (particle.isBubble) {
+                    drawCircle(
+                        color = particle.color.copy(alpha = alpha * 0.68f),
+                        radius = radius,
+                        center = center,
+                        style = Stroke(width = (radius * 0.22f).coerceAtLeast(1f))
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha * 0.7f),
+                        radius = radius * 0.16f,
+                        center = Offset(center.x - radius * 0.32f, center.y - radius * 0.34f)
+                    )
+                } else {
+                    val pulse = 0.85f + 0.15f * sin(progress * PI * 8).toFloat()
+                    drawPath(
+                        path = starPath(center, radius * pulse),
+                        color = particle.color.copy(alpha = alpha)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha * 0.75f),
+                        radius = radius * 0.16f,
+                        center = center
+                    )
+                }
+            }
+        }
 
-                            draggableDiamonds.forEach {diamondId ->
-                                    DraggableDiamond(
-                                        drawableId = drawableId,
-                                        grid = grid,
-                                        slotNum = index,
-                                        onDragStarted = {
-                                            draggableDiamonds.add(draggableDiamonds.size.toLong())
-                                        },
-                                        onAnimationFinished = {
-                                        },
-                                        viewModel = viewModel
-                                    )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .width(with(LocalDensity.current) { rowWidth.value.toDp() })
+                .wrapContentHeight()
+                .onGloballyPositioned { coordinates ->
+                    diamondCapHeight.value = coordinates.size.height / 4
+                    diamondHeight.value = coordinates.size.height
+                }
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                diamonds.forEachIndexed { index, drawableId ->
+                    Box(modifier = Modifier.weight(0.1f)) {
+                        val draggableDiamonds = remember { mutableStateListOf(0L) }
+                        draggableDiamonds.forEach { diamondId ->
+                            key(diamondId) {
+                                DraggableDiamond(
+                                    drawableId = drawableId,
+                                    grid = grid,
+                                    slotNum = index,
+                                    onDragStarted = {
+                                        draggableDiamonds.add((draggableDiamonds.lastOrNull() ?: 0L) + 1L)
+                                    },
+                                    onAnimationFinished = {},
+                                    viewModel = viewModel
+                                )
                             }
                         }
                     }
                 }
-        }
-
-        Canvas(modifier = Modifier
-            .fillMaxSize()
-            .align(Alignment.BottomCenter)
-            .padding(bottom = sundukHeight.value.dp)) {
-
-            val time = System.currentTimeMillis()
-
-            chestSparkles.forEach {
-                val age = time - it.birthTime
-                val pulse = 1f + 0.3f * kotlin.math.sin(age / 100f)
-
-                drawCircle(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(
-                            it.color.copy(alpha = it.alpha),
-                            Color.Transparent
-                        ),
-                        center = it.offset,
-                        radius = 30f * pulse
-                    ),
-                    radius = 30f * pulse,
-                    center = it.offset
-                )
             }
         }
 
         grid.gridWidth.value = rowWidth.value.toFloat()
-        grid.gridHeight.value = finalOffset.value.toFloat()
+        grid.gridHeight.value = finalOffset.toFloat()
         grid.diamondHeight.value = diamondHeight.value.toFloat()
 
         Image(
@@ -201,8 +198,18 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            grid.clearSlots()
-        }
+        onDispose { grid.clearSlots() }
     }
+}
+
+private fun starPath(center: Offset, radius: Float): Path = Path().apply {
+    val points = 10
+    for (index in 0 until points) {
+        val angle = -PI / 2.0 + index * PI / 5.0
+        val pointRadius = if (index % 2 == 0) radius else radius * 0.43f
+        val x = center.x + cos(angle).toFloat() * pointRadius
+        val y = center.y + sin(angle).toFloat() * pointRadius
+        if (index == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }

@@ -6,5 +6,5 @@
     <string name="falling_diamonds_diamond_icon">Бриллиант</string>
     <string name="falling_diamonds_drawer_open_chest">Открыть сундук</string>
     <string name="falling_diamonds_drawer_diamond_count">с %1$d</string>
-    <string name="falling_diamonds_drop_prompt">Вы сделали что-то хорошее? Бросьте бриллианты в сундук!</string>
+    <string name="falling_diamonds_drop_prompt">Вы сделали что-то хорошее? Нажмите на бриллиант или перетащите его в сундук!</string>
 </resources>

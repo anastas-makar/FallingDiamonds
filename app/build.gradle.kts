@@ -16,7 +16,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        version = "0.0.1-alpha"
+        version = "1.0.1-alpha"
     }
 
     buildTypes {
@@ -87,13 +87,18 @@ afterEvaluate {
 
                 groupId = "pro.progr"
                 artifactId = "fallingdiamonds"
-                version = "1.0.0-alpha"
+                version = "1.0.1-alpha"
             }
         }
 
         repositories {
             maven {
-                url = uri("file://${buildDir}/repo")
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/anastas-makar/FallingDiamonds")
+                credentials {
+                    username = System.getenv("GITHUB_USERNAME")
+                    password = System.getenv("GITHUB_TOKEN")
+                }
             }
         }
     }
