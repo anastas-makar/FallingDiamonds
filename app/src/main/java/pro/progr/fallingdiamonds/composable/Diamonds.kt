@@ -75,7 +75,8 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
             fireworkSparks.removeAll { now - it.birthTime >= it.lifetime }
 
             val width = screenWidth.value.toFloat()
-            if (width > 0f && sundukHeight.value > 0) {
+            val chestWidth = rowWidth.value.toFloat()
+            if (width > 0f && chestWidth > 0f && sundukHeight.value > 0) {
                 // Small, staggered streams rise from the open chest and fill the space
                 // behind the diamonds and their existing fireworks.
                 if (Random.nextFloat() < 0.42f && particles.size < 48) {
@@ -84,16 +85,20 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
                         Color(0xFF34C6BE), Color(0xFFAC78F2), Color(0xFFFF7391)
                     )
                     val count = if (Random.nextFloat() < 0.18f) 2 else 1
+                    val chestLeft = (width - chestWidth) / 2f
                     repeat(count) {
+                        val size = Random.nextFloat() * 6f + 7f
+                        val glowRadius = with(density) { size.dp.toPx() * 2.7f }
+                        val horizontalRange = (chestWidth - glowRadius * 2f).coerceAtLeast(0f)
                         particles.add(
                             ChestParticle(
                                 id = nextParticleId++,
-                                x = width * Random.nextFloat().coerceIn(0.12f, 0.88f),
+                                x = chestLeft + glowRadius + Random.nextFloat() * horizontalRange,
                                 birthTime = now,
                                 lifetime = Random.nextLong(1700L, 2800L),
                                 // Store visual dimensions in dp; Canvas converts them to pixels.
-                                size = Random.nextFloat() * 6f + 7f,
-                                drift = Random.nextFloat() * 42f - 21f,
+                                size = size,
+                                drift = Random.nextFloat() * 16f - 8f,
                                 color = colors.random(),
                                 isBubble = Random.nextFloat() < 0.32f
                             )
@@ -158,17 +163,23 @@ fun Diamonds(viewModel: AddDiamondsInterface) {
             val now = frameTime
             val chestTop = size.height - sundukHeight.value.toFloat()
             val travel = (chestTop - 36.dp.toPx()).coerceAtLeast(size.height * 0.25f)
+            val chestWidth = rowWidth.value.toFloat()
+            val chestLeft = (size.width - chestWidth) / 2f
 
             particles.forEach { particle ->
                 val progress = ((now - particle.birthTime).toFloat() / particle.lifetime).coerceIn(0f, 1f)
                 val fadeIn = (progress / 0.12f).coerceIn(0f, 1f)
                 val fadeOut = ((1f - progress) / 0.30f).coerceIn(0f, 1f)
                 val alpha = minOf(fadeIn, fadeOut) * 0.95f
+                val radius = particle.size.dp.toPx() * (0.75f + progress * 0.35f)
+                val visualRadius = if (particle.isBubble) radius else radius * 2.7f
+                val minX = chestLeft + visualRadius
+                val maxX = chestLeft + chestWidth - visualRadius
                 val center = Offset(
-                    x = particle.x + particle.drift.dp.toPx() * progress,
+                    x = (particle.x + particle.drift.dp.toPx() * progress)
+                        .coerceIn(minX.coerceAtMost(maxX), maxX.coerceAtLeast(minX)),
                     y = chestTop - progress * travel
                 )
-                val radius = particle.size.dp.toPx() * (0.75f + progress * 0.35f)
 
                 if (particle.isBubble) {
                     drawCircle(
